@@ -1,5 +1,7 @@
 # Relay · AI API gateway
 
+**[Open the interactive dashboard demo](https://sahilkumar965.github.io/API_Gateway/)** · Explore synthetic traffic, filter by provider, and expand a request to see each fallback attempt. No sign-in or API key required.
+
 An application asks for essay feedback through one logical model. Relay validates the chat, enforces a tenant budget, and chooses a permitted provider. An operator can trace each attempt without collecting the paragraph. The default profile uses two loopback HTTP mocks and in-memory state. No cloud account or API purchase is needed.
 
 ![Relay's private dashboard with seeded synthetic usage](docs/dashboard.png)
