@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>Relay · Traffic</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f7fa;color:#192539;font:14px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header{background:#13233a;color:white}nav,main{width:min(1230px,94%);margin:auto}nav,.row,.actions,.legend{display:flex;align-items:center;gap:12px;flex-wrap:wrap}nav{height:65px}strong{font-size:22px;letter-spacing:-1px}nav span{color:#b9cbdb;border-left:1px solid #4e5a6b;padding-left:18px;margin-left:8px}nav small{margin-left:auto;color:#d6e5fa}main{padding:25px 0 60px}.row{justify-content:space-between}h1,h2{margin:0;letter-spacing:-.04em}h1{font-size:29px}h2{font-size:18px}
+select,button{font:inherit;font-weight:500;color:inherit;border:1px solid #cdd5e0;background:white;border-radius:7px;padding:7px 12px;cursor:pointer}button:hover,select:hover{border-color:#4760d8}button:disabled{opacity:.5;cursor:default}#refresh{background:#344fd4;border-color:#344fd4;color:white}.panel{background:white;border:1px solid #dce1ea;border-radius:12px;margin-top:18px;box-shadow:0 2px 3px #20314b04;overflow:hidden}.pad{padding:18px 22px}
+#metrics{display:grid;grid-template-columns:repeat(6,1fr)}article{padding:16px 19px;border-right:1px solid #e1e5ed}article:last-child{border:0}article b{display:block;font-size:26px;letter-spacing:-1px;margin:3px 0}article,small,.legend,th,.axis,footer{color:#52637a;font-size:13px}article b{color:#192539}article small{font-size:12px}
+#chart{display:flex;gap:5px;height:145px;margin-top:20px;border-bottom:1px solid #ccd4e3;background:repeating-linear-gradient(to bottom,#e8ecf2 0 1px,transparent 1px 25%)}.bar{flex:1;display:flex;flex-direction:column-reverse;gap:1px}.bar:hover{opacity:.7}.bar i{border-radius:2px 2px 0 0}.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}.normal{background:#5065df}.fallback{background:#11a592}.error{background:#f28b52}.axis{margin-top:7px;font-size:12px}
+.scroll{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap;font-size:13px}td,th{padding:11px 14px;border-block:1px solid #ebedf3}th{font-weight:500;background:#f7f9fc}td:first-child{padding-left:22px}td button{padding:0;border:0;background:none;font:13px monospace;color:#314ac2}tr:hover{background:#fafbff}em{font:600 11px system-ui;letter-spacing:.03em;padding:4px 8px;border-radius:5px;background:#edf1f7;color:#465671}.ok,.HIT{background:#dcf7ef;color:#07664f}.bad{background:#ffebdc;color:#963708}.MISS{background:#e9edff;color:#334ab8}.detail td{background:#f4f7fe;padding:14px 24px;white-space:normal;line-height:1.9}#notice{color:#924207;margin-top:10px}#notice:empty{display:none}footer{margin:16px 0}#state{font-size:13px;color:#52637a}
+@media(max-width:1050px){#metrics{grid-template-columns:repeat(3,1fr)}article{border-bottom:1px solid #eee}}
+@media(max-width:650px){#metrics{grid-template-columns:repeat(2,1fr)}.pad,article{padding:14px}#chart{gap:2px}.actions{gap:6px}select,button{font-size:12px;padding:7px}nav span{display:none}article b{font-size:21px}}
+</style>
+<header><nav><svg width="30" height="32" viewBox="0 0 30 32" aria-hidden="true"><path fill="#90a6ff" d="M0 3h18l10 10H10Z"/><path fill="#5be2ce" d="M10 18h18L18 28H0Z"/></svg><strong>Relay</strong><span>API gateway</span><small>Operator &nbsp; / &nbsp; Read only</small></nav></header>
+<main>
+<div class=row><h1>Traffic overview</h1><div class=actions><span id=state role=status>Loading…</span><select aria-label="Time range" id=time><option value=15m>Last 15 minutes</option><option value=1h selected>Last hour</option><option value=24h>Last 24 hours</option><option value=7d>Last 7 days</option></select><button id=refresh>↻ &nbsp;Refresh</button></div></div>
+<div id=notice role=alert></div>
+<div class=panel id=metrics></div>
+<section class="panel pad"><div class=row><h2>Request volume</h2><div class=legend><span><i class=normal></i>Success</span><span><i class=fallback></i>Fallback success</span><span><i class=error></i>Error</span></div></div>
+<div id=chart role=img aria-label="Request volume over time"></div><div id=axis class="row axis"></div></section>
+<section class=panel><div class="pad row"><h2>Recent requests</h2><div class=actions>
+<select id=model aria-label="Logical model"><option value="">All models</option></select>
+<select id=provider aria-label="Final provider"><option value="">All providers</option></select>
+<select id=status aria-label="Status"><option value="">All statuses</option><option>200</option><option>429</option><option>502</option><option>503</option><option>504</option></select></div></div>
+<div class=scroll><table><thead><tr><th>Time</th><th>Request ID</th><th>Model</th><th>Provider</th><th>Latency</th><th>Status</th><th>New tokens</th><th>Cache</th><th>Fallback reason</th></tr></thead><tbody></tbody></table></div>
+<div class="row pad"><small id=count></small><div class=actions><button id=prev>Previous</button><button id=next>Next</button></div></div></section>
+<footer>Includes validated chat requests, including rate limits. Latency excludes the accounting write. Cache rate counts hits and misses only. Estimated USD uses known attempts only and may be incomplete. Mock prices are synthetic. Times are local.</footer></main>
+<script>
+const $=s=>document.querySelector(s), clock=x=>new Date(x).toTimeString().slice(0,8), pct=(a,b)=>b?(100*a/b).toFixed(1)+'%':'—'
+let page=1
+function render(d){
+ for(const name of ['model','provider']){
+ const el=$('#'+name),old=el.value
+ el.length=1
+ for(const v of d[name[0].toUpperCase()+name.slice(1)+'s']||[])el.add(new Option(v,v))
+ if(old&&!Array.from(el.options).some(o=>o.value===old))el.add(new Option(old,old))
+ el.value=old}
+ $('#notice').textContent=[d.Partial?'Partial range · newest 5,000 records only':'',d.Lost?d.Lost+' writes lost since startup':''].filter(Boolean).join(' · ')
+ const cards=[['Requests',d.Total,'Validated chats'],['Success rate',pct(d.Success,d.Total),d.Success+' successful'],['Latency',d.Total?d.P95+' ms':'—','p95 · p50 '+(d.Total?d.P50+' ms':'—')],['Fallbacks',d.Fallback,'Backup routes'],['Cache hit rate',pct(d.Hit,d.Eligible),d.Hit+' of '+d.Eligible+' eligible'],['Est. cost',d.Unknown&&+d.Cost===0?'Unknown':'$'+Number(d.Cost).toFixed(+d.Cost<.01&&+d.Cost?8:4),d.Unknown?d.Unknown+' unpriced attempts':'Known charges']]
+ $('#metrics').innerHTML=cards.map(([a,b,c])=>'<article>'+a+'<b>'+b+'</b><small>'+c+'</small></article>').join('')
+ const peak=Math.max(1,...d.Traffic.map(a=>a.reduce((x,y)=>x+y))),start=Date.parse(d.Since),span=({'15m':900,'1h':3600,'24h':86400,'7d':604800})[$('#time').value]*1000
+ const label=i=>span>86400000?new Date(start+span*i/48).toLocaleDateString(undefined,{month:'short',day:'numeric'}):clock(start+span*i/48).slice(0,5)
+ $('#chart').innerHTML=d.Traffic.map((a,i)=>'<div class=bar title="'+label(i)+' · '+a[0]+' successful · '+a[1]+' fallback · '+a[2]+' errors">'+a.map((n,j)=>n?'<i class="'+['normal','fallback','error'][j]+'" style="height:'+n/peak*98+'%"></i>':'').join('')+'</div>').join('')
+ $('#axis').innerHTML=[0,12,24,36,48].map(i=>'<span>'+label(i)+'</span>').join('')
+ const body=$('tbody');body.replaceChildren()
+ for(const r of d.Rows||[]){
+ let a=r.Attempts||[],tr=body.insertRow(),detail=body.insertRow()
+ const tokens=a.some(x=>x.Input==null)?'Unknown':a.reduce((s,x)=>s+x.Input+x.Output,0)
+ const cell=v=>tr.insertCell().textContent=v
+ cell(clock(r.At))
+ const button=document.createElement('button');tr.insertCell().append(button)
+ button.title=r.ID;button.setAttribute('aria-expanded','false');button.textContent='▸ '+r.ID.slice(0,14)+'…'
+ cell(r.Alias);cell(r.Provider||'—');cell(r.MS+' ms')
+ tr.insertCell().innerHTML='<em class="'+(r.Status===200?'ok':'bad')+'">'+r.Status+'</em>'
+ cell(tokens)
+ const tag=document.createElement('em');tag.textContent=r.Cache;tag.className=r.Cache;tr.insertCell().append(tag)
+ cell(r.Fallback||'—')
+ detail.className='detail';detail.hidden=true
+ const box=detail.insertCell();box.colSpan=9;box.textContent=r.ID+' · revision '+r.Revision+' · '+(r.Error||'Completed')
+ for(const [i,x] of a.entries()){
+ const line=document.createElement('div');line.textContent=[i+1+'. '+x.Provider,x.Model,x.Outcome,x.MS+' ms',(x.Input??'?')+' in / '+(x.Output??'?')+' out',x.Cost==null?'Unknown cost':'$'+(x.Cost/1e8).toFixed(8)].join('   ·   ');box.append(line)}
+ if(!a.length)box.append(' · No upstream calls · $0 incremental cost')
+ button.onclick=()=>{detail.hidden=!detail.hidden;button.setAttribute('aria-expanded',!detail.hidden);button.textContent=(detail.hidden?'▸ ':'▾ ')+r.ID.slice(0,14)+'…'}
+ }
+ $('#count').textContent=d.Rows?'Page '+page+' of '+Math.ceil(d.Total/10)+' · '+d.Total+' requests':'No matching requests'
+ $('#prev').disabled=page<=1;$('#next').disabled=page*10>=d.Total
+}
+let seq=0
+async function load(p=1){
+ const id=++seq;page=p;$('#state').textContent='Loading…'
+ const query=new URLSearchParams({page});document.querySelectorAll('select').forEach(el=>query.set(el.id,el.value))
+ try{const res=await fetch('/admin/api/usage?'+query);if(!res.ok)throw Error();const d=await res.json();if(seq!==id)return;render(d);$('#state').textContent='Updated '+clock(Date.now())}
+ catch{if(seq===id)$('#state').textContent='Refresh failed · data may be stale'}}
+document.querySelectorAll('select').forEach(el=>el.onchange=()=>load())
+$('#refresh').onclick=()=>load();$('#prev').onclick=()=>load(page-1);$('#next').onclick=()=>load(page+1);load()
+</script></html>
