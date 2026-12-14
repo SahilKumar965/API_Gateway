@@ -1,0 +1,12 @@
+{
+  "providers": {"gemini": {"kind": "gemini", "key": "GEMINI_API_KEY"}},
+  "routes": [{
+    "alias": "essay-gemini",
+    "revision": "2",
+    "targets": [{"provider": "gemini", "model": "gemini-3.5-flash-lite"}]
+  }],
+  "tenants": [{"id": "essay-app", "key": "RELAY_API_KEY", "aliases": ["essay-gemini"]}],
+  "attempts": 1,
+  "overallMS": 60000,
+  "attemptMS": 60000
+}
