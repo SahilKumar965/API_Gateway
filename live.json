@@ -1,0 +1,44 @@
+{
+  "providers": {
+    "oa": {
+      "kind": "openai",
+      "key": "OPENAI_API_KEY"
+    },
+    "google": {
+      "kind": "gemini",
+      "key": "GEMINI_API_KEY"
+    }
+  },
+  "routes": [
+    {
+      "alias": "feedback",
+      "revision": "1",
+      "targets": [
+        {
+          "provider": "oa",
+          "model": "gpt-4.1-mini"
+        }
+      ]
+    },
+    {
+      "alias": "review",
+      "revision": "1",
+      "targets": [
+        {
+          "provider": "google",
+          "model": "gemini-2.5-flash"
+        }
+      ]
+    }
+  ],
+  "tenants": [
+    {
+      "id": "school",
+      "key": "RELAY_API_KEY",
+      "aliases": [
+        "feedback",
+        "review"
+      ]
+    }
+  ]
+}
