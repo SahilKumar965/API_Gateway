@@ -1,0 +1,60 @@
+{
+  "prices": {
+    "primary/essay": {
+      "date": "2026-12-14",
+      "inputCents": 200,
+      "outputCents": 800
+    },
+    "backup/essay": {
+      "date": "2026-12-14",
+      "inputCents": 200,
+      "outputCents": 800
+    }
+  },
+  "providers": {
+    "primary": {
+      "kind": "mock",
+      "url": "http://127.0.0.1:8081"
+    },
+    "backup": {
+      "kind": "mock",
+      "url": "http://127.0.0.1:8082"
+    }
+  },
+  "routes": [
+    {
+      "alias": "feedback",
+      "revision": "1",
+      "fallback": true,
+      "targets": [
+        {
+          "provider": "primary",
+          "model": "essay"
+        },
+        {
+          "provider": "backup",
+          "model": "essay"
+        }
+      ]
+    }
+  ],
+  "tenants": [
+    {
+      "id": "school",
+      "key": "RELAY_API_KEY",
+      "aliases": [
+        "feedback"
+      ],
+      "fallback": true,
+      "cache": true
+    },
+    {
+      "id": "lab",
+      "key": "SECOND_KEY",
+      "aliases": [
+        "feedback"
+      ],
+      "cache": true
+    }
+  ]
+}
