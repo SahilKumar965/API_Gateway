@@ -1,0 +1,12 @@
+{
+  "providers": {"groq": {"kind": "groq", "key": "GROQ_API_KEY"}},
+  "routes": [{
+    "alias": "essay-groq",
+    "revision": "1",
+    "targets": [{"provider": "groq", "model": "openai/gpt-oss-20b"}]
+  }],
+  "tenants": [{"id": "essay-app", "key": "RELAY_API_KEY", "aliases": ["essay-groq"]}],
+  "attempts": 1,
+  "overallMS": 60000,
+  "attemptMS": 60000
+}
