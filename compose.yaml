@@ -1,0 +1,57 @@
+name: relay
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?generate .env}
+    volumes:
+      - records:/var/lib/postgresql/data
+      - ./migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD","pg_isready","-U","postgres","-h","127.0.0.1"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+  redis:
+    image: redis:7-alpine
+    command: redis-server --save "" --appendonly no --maxmemory 128mb --maxmemory-policy noeviction
+    healthcheck:
+      test: ["CMD","redis-cli","ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+  relay:
+    build: .
+    image: relay-local:dev
+    pull_policy: never
+    environment:
+      RELAY_CONTAINER: "1"
+      RELAY_FULL: "1"
+      RELAY_API_KEY: ${RELAY_API_KEY:?}
+      SECOND_KEY: ${SECOND_KEY:?}
+      OPERATOR_KEY: ${OPERATOR_KEY:?}
+      CACHE_SECRET: ${CACHE_SECRET:?}
+      REDIS_ADDR: redis:6379
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@db/postgres?sslmode=disable&connect_timeout=1
+    ports: ["127.0.0.1:${RELAY_PUBLIC_PORT:-18080}:18080","127.0.0.1:${RELAY_ADMIN_PORT:-19090}:19090"]
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD","/relay","-probe"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+    stop_grace_period: 20s
+  primary:
+    image: relay-local:dev
+    pull_policy: never
+    network_mode: service:relay
+    entrypoint: ["/mockprovider","-mode","${PRIMARY_MODE:-success}"]
+  backup:
+    image: relay-local:dev
+    pull_policy: never
+    network_mode: service:relay
+    entrypoint: ["/mockprovider","-addr","127.0.0.1:8082"]
+volumes:
+  records:
