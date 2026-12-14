@@ -1,0 +1,28 @@
+# Opt-in service. Shares Relay's accounting, leaves the default mock routes unchanged.
+services:
+  groq:
+    image: relay-groq:dev
+    build: .
+    pull_policy: never
+    command: ["-config", "/groq.json"]
+    volumes:
+      - ./groq.json:/groq.json:ro
+    environment:
+      RELAY_CONTAINER: "1"
+      RELAY_FULL: "1"
+      RELAY_API_KEY: ${RELAY_API_KEY:?}
+      OPERATOR_KEY: ${OPERATOR_KEY:?}
+      CACHE_SECRET: ${CACHE_SECRET:?}
+      GROQ_API_KEY: ${GROQ_API_KEY:?Set a fresh GROQ_API_KEY in .env}
+      REDIS_ADDR: redis:6379
+      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD}@db/postgres?sslmode=disable&connect_timeout=1
+    ports: ["127.0.0.1:28083:18080"]
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "/relay", "-probe"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+    stop_grace_period: 40s
