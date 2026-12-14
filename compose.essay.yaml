@@ -1,0 +1,60 @@
+# Independent local copy of the essay stack, using the installed backend and frontend images.
+services:
+  essay-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: aes
+      POSTGRES_DB: aes
+      POSTGRES_PASSWORD: ${ESSAY_DB_PASSWORD:?run scripts/essay-local.sh}
+    volumes: ["essay_records:/var/lib/postgresql/data"]
+    networks: [essay]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "aes", "-d", "aes"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  essay-backend:
+    image: essayautomatedscoring-backend:latest
+    pull_policy: never
+    environment:
+      LLM_PROVIDER: relay
+      LLM_MODEL: essay-${ESSAY_PROVIDER:-gemini}
+      RELAY_MODEL: essay-${ESSAY_PROVIDER:-gemini}
+      RELAY_HOST: ${ESSAY_PROVIDER:-gemini}
+      RELAY_PORT: "18080"
+      RELAY_API_KEY: ${RELAY_API_KEY:?}
+      JWT_SECRET: ${ESSAY_JWT_SECRET:?}
+      DATABASE_URL: postgresql+psycopg://aes:${ESSAY_DB_PASSWORD}@essay-db:5432/aes
+      CHROMA_DIR: /data/chroma
+      ANONYMIZED_TELEMETRY: "False"
+      PYTHONDONTWRITEBYTECODE: "1"
+    volumes:
+      - ${ESSAY_BACKEND:-../Automated-Essay-Scoring-System-main/backend}/app:/app/app:ro
+      - essay_vectors:/data/chroma
+    networks:
+      essay:
+        aliases: [backend]
+      essay_gateway: {}
+    depends_on:
+      essay-db: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health')"]
+      interval: 4s
+      timeout: 3s
+      retries: 30
+      start_period: 15s
+  essay-ui:
+    image: essayautomatedscoring-frontend:latest
+    pull_policy: never
+    networks: [essay]
+    ports: ["127.0.0.1:28082:80"]
+    depends_on:
+      essay-backend: {condition: service_healthy}
+networks:
+  essay: {}
+  essay_gateway:
+    external: true
+    name: relay_essay_link
+volumes:
+  essay_records:
+  essay_vectors:
